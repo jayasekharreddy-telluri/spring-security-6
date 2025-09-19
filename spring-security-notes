@@ -1,0 +1,286 @@
+Here are exam-ready, structured notes from the YouTube video "Spring Security 6 with Spring Boot 3 and JWT Tutorial":
+
+---
+
+## 1. Introduction to Spring Security and Core Concepts
+
+### 1.1 Importance of Application Security
+*   Security is a **critical part of applications** and APIs to maintain sanity and prevent hacks, security leaks, and data leaks.
+*   Manually keeping up with the latest security details and implementing changes for new bugs or flaws is challenging, as development teams are focused on functionalities.
+
+### 1.2 Role of Spring Security
+*   **Spring   Other topics include **custom configurations**, **CSRF (Cross-Site Request Forgery)**,
+user registration/login with a database, and working with **microservices** and **Single Sign-On (SSO)** using JWTs.
+
+### 1.4 General Security Flow (Session-Based Example)
+*   **Client Request:** A client requests access to an API.
+*   **Authentication & Authorization:** Before access is granted, the request undergoes authentication (verifying identity) and authorization (verifying permissions).
+*   **Login Process (Gmail Example):**4, 11].
+    *   **Logout:** Clicking logout clears the session ID from both the browser and the application.
+    *   **Browser-Specific Sessions:** Different browsers (e.g., Chrome vs. Safari) maintain separate session IDs, even for the same user, requiring re-login if switching browsers.
+
+**Quick Recap:**
+*   Spring Security simplifies complex application security.
+*   Basic authentication relies on **session IDs** stored client-side (e.g., browser cookies).
+*   A session ID validates a user's logged-in state for to daily code buffer".
+*   Initially, this API was accessible without any security.
+
+### 2.2 Adding Spring Security Dependency (0:07:08)
+*   Added the **Spring Security** dependency to the `pom.xml` file: `spring-boot-starter-security`.
+*   This dependency enables highly customizable authentication and access control.
+
+### 2.3 Default Spring Security Behavior (0:07:54)
+*   Upon restarting the application with the security dependency, a complete **login functionality** is automatically enabled.
+*   **Default Credentials:**
+    *   **Username:** `user`.
+    *   **Password:** A randomly generated password is printed in the IntelliJ console for development use only.
+*   **Browser Access:** Browsing `localhost:8080` automatically redirects to a login page.
+*   **Postman Access:** Sending a request to `localhost:8080` (or any API) results in a **`401 Unauthorized`** error, requiring credentials.
+*   **Authentication in Postman:** Requires using **Basic Authentication** with the default `user` and the generated password.
+*   **Logout Functionality:** A default logout endpoint ` /logout` is available, which clears the user's session and requires re-login.
+
+**Quick Recap:**
+*   A basic Spring Boot app without security is open to all.
+*   Adding `spring-boot-starter-security` automatically adds a login page.
+*   Default login uses username `user` and a console-generated password.
+*   Postman needs Basic Authentication for secured APIs.
+*   ` /logout` ends the user's session.
+
+## 3. Spring Security Architecture and Filters (0:09:00)
+
+### 3.1 Request Flow and the Filter Chain (0:09:50)
+*   **Dispatcher Servlet (Front Controller):** In Spring, the `DispatcherServlet` receives all incoming requests and routes them to the appropriate controllers (e.g., `WelcomeController`, `ProductController`).
+*   **Filter Chain:** Before a request reaches the `DispatcherServlet`, it passes through a **series of filters** known as the **Filter Chain**.
+*   **Security Filter Chain:** A specific set of filters within the overall Filter Chain managed by Spring Security. This is where authentication and authorization checks occur.
+*   **Security Check:** Requests are processed by the **Security Filter**; if the request is authorized and authenticated, it proceeds to the `DispatcherServlet`; otherwise, it's rejected with a `401 Unauthorized` response.
+*   Login, logout, and URL access are all handled within this filter chain.
+
+### 3.2 Session Management within Spring Security (0:11:00)
+*   After successful authentication, a `JSESSIONID` (JavaScript Session ID) is stored in a browser cookie.
+*   Subsequent requests from the same client pass this `JSESSIONID` to the server.
+*   The server validates the `JSESSIONID`; if valid, the security filter chain is bypassed for re-authentication, and the request is directly sent to the `DispatcherServlet`.
+*   Each client (e.g., Chrome, Safari, Postman) maintains a distinct `JSESSIONID`.
+
+### 3.3 Cross-Site Request Forgery (CSRF) (0:14:00)
+*   **Problem:** While GET requests work fine, **POST/PUT/DELETE requests fail with `401 Unauthorized`** even after successful login and session ID presence. This is due to CSRF protection.
+*   **CSRF Attack Explanation:** A hacker can steal a valid session ID from a user's browser. If the hacker then sends a request with this stolen session ID, the system might mistakenly believe it's a legitimate request from the authenticated user, allowing data access or modification. This is called **Cross-Site Request Forgery** because the request is "forged" from a different site.
+*   **CSRF Token Solution:** To prevent CSRF, Spring Security generates a unique **CSRF token** alongside the session ID.
+    *   This token is available as a **hidden variable** in forms or can be passed as a **header input**.
+    *   Spring Security **mandates the CSRF token for all data-modifying operations** (POST, PUT, DELETE) to ensure the request originates from the same client that initiated the session. GET requests do not require it.
+*   **Retrieving the CSRF Token (0:16:30):**
+    *   The CSRF token is often embedded as a hidden input field (`_csrf`) in Spring Security-generated login/logout forms.
+    *   A dedicated API endpoint can be created (e.g., `/csrf`) to explicitly retrieve the token.
+    *   **Endpoint Implementation:** Create a `GET` mapping `/csrf` in a controller. Inject `HttpServletRequest` and extract the `_csrf` attribute from the request to return the `CsrfToken` object. This endpoint itself requires authentication.
+*   **Using the CSRF Token in Requests (0:18:00):**
+    *   Once retrieved, the CSRF token must be passed in the **request header** named **`X-CSRF-TOKEN`** (or `X-XSRF-TOKEN`, depends on configuration and Spring's default behavior, but `X-CSRF-TOKEN` is shown).
+    *   This header, along with the session ID, validates that the request is from the legitimate client, enabling successful POST/PUT/DELETE operations.
+*   **Disabling CSRF:** Spring Security allows disabling CSRF protection (e.g., for specific endpoints or entirely), but this is **not recommended for production environments** due to security risks.
+
+**Quick Recap:**
+*   The **Filter Chain** processes requests before they reach controllers.
+*   The **Security Filter Chain** within it enforces authentication and authorization.
+*   **CSRF tokens** are crucial for preventing forged data-modifying requests.
+*   CSRF tokens must be sent in the `X-CSRF-TOKEN` header for POST/PUT/DELETE.
+
+## 4. Custom User Configuration (0:19:00)
+
+### 4.1 In-Memory User Configuration (0:19:00)
+*   Default `user` and generated passwords can be overridden by specifying them in `application.properties`.
+*   **Properties:** `spring.security.user.name` and `spring.security.user.password`.
+*   This configures an **in-memory authentication** against the provided credentials. The application no longer generates a random password.
+
+### 4.2 Components for Custom Authentication (from Database) (0:21:00)
+*   **Application Controllers:** Handle business logic requests.
+*   **Filter Chains:** Requests pass through here before reaching controllers.
+*   **Authentication Filter:** Within the filter chain, handles core authentication.
+*   **Security Context:** Maintained by the Authentication Filter, stores information about the current authentication state of the user.
+*   **Authentication Manager:** Orchestrates the authentication process, deciding if credentials are valid.
+*   **Authentication Provider:** Provides authentication strategies (e.g., In-Memory, DAO for database). The Manager talks to different providers.
+*   **Password Encoder:** Defines how passwords are encoded/hashed (e.g., BCrypt) for secure storage and comparison.
+*   **User Details Service:** An interface (`UserDetailsService`) with a `loadUserByUsername()` method. This service is responsible for retrieving user details (username, password, roles, account status) from the data store (e.g., database).
+*   **Database (DB):** The actual storage for user credentials and details.
+*   **Authentication Flow (Custom):**
+    *   Client request comes to Authentication Filter.
+    *   Authentication Filter consults Security Context.
+    *   If not authenticated, Authentication Filter passes to Authentication Manager.
+    *   Authentication Manager uses an Authentication Provider.
+    *   Authentication Provider interacts with the User Details Service (to load user by username from DB) and the public method returning `SecurityFilterChain` should be defined and annotated with `@Bean`.
+    *   This method takes `HttpSecurity` as a parameter.
+    *   Initially, returning `httpSecurity.build()` bypasses all security (as control is taken but no rules are set).
+    *   **Authorization Rules:** To secure requests, use `httpSecurity.authorizeHttpRequests(request -> request.anyRequest().authenticated())`. This ensures all requests require authentication.
+        *   Without a defined login mechanism, this will result in `403 Forbidden`.
+    *   **Login Mechanisms:**
+        *   **HTTP Basic Authentication:** `httpSecurity.httpBasic(Customizer.withDefaults())` provides a simple browser pop-up for credentials.
+        *   **Form Login:** `httpSecurity.formLogin(Customizer.withDefaults())` provides a standard web login form.
+    *   **CSRF Configuration:**
+        *   `httpSecurity.csrf(Customizer.withDefaults())` enables default CSRF protection (recommended).
+        *   `httpSecurity.csrf(csrf -> csrf.disable())` disables CSRF (use with caution, e.g., for API-only applications if handled differently).
+
+### 4.4 Implementing Custom `UserDetailsService` (for Multiple In-Memory Users) (0:28:00)
+*   Define a `@Bean` method returning `UserDetailsService` in `WebSecurityConfig`.
+*   Use `InMemoryUserDetailsManager` to store multiple `UserDetails` objects.
+*   **Creating `UserDetails`:** Use `User.withUsername("shabir").password("password").roles("USER").build()` to create user objects. `roles()` are important for defining access levels.
+*   Pass multiple `UserDetails` objects to the `InMemoryUserDetailsManager` constructor.
+*   **Password Encoder Requirement:** When using a custom `UserDetailsService`, Spring Security requires a `PasswordEncoder` bean to be defined. Without it, an `IllegalArgumentException` (e.g., "There is no PasswordEncoder mapped for the id 'null'") will occur, as plain text passwords are not allowed.
+*   **`NoOpPasswordEncoder` (for learning only):** For demonstration, `NoOpPasswordEncoder.getInstance()` can be used. This essentially treats passwords as plain text for validation, but it's **deprecated and highly insecure for production**. When used, the password string typically needs to be prefixed with `{noop}` for the encoder to recognize it, but the video's example implies internal handling.
+
+### 4.5 Connecting to Database (MySQL) for User Data (0:33:00)
+*   **Dependencies:** Add `spring-boot-starter-data-jpa` (for JPA/Hibernate) and `mysql-connector-j` (for MySQL driver) to `pom.xml`.
+*   **Database Setup:** Install MySQL server (e.g., MySQL Workbench) and create a database schema (e.g., `usersdb`).
+*   **`application.properties` (Database Configuration):**
+    *   `spring.datasource.url`: JDBC URL (e.g., `jdbc:mysql://localhost:3306/usersdb`).
+    *   `spring.datasource.username`, `spring.datasource.password`: Database credentials.
+    *   `spring.jpa.properties.hibernate.dialect`: Hibernate dialect for MySQL (e.g., `org.hibernate.dialect.MySQLDialect`).
+    *   `spring.jpa.show-sql=true`: Logs SQL queries executed by JPA.
+    *   `spring.jpa.hibernate.ddl-auto=update`: Automatically creates/updates database tables based on Spring entities.
+*   **User Entity:** Create a `@Entity` class `User` (e.g., in `com.dailycodebuffer.security.entity`) with fields like `id` (`@Id`), `username`, `password`, along with Getters/Setters.
+*   **User Repository:** Create an interface `UserRepository` that extends `JpaRepository<User, Integer>`. This provides standard CRUD operations for the `User` entity.
+    *   Add custom methods like `findByUsername(String username)` for specific queries.
+*   **User Controller:**
+    *   Create a `@RestController` (e.g., `UserController`) and inject `UserRepository`.
+    *   **Register API (`/register`):** Implement a `@PostMapping("/register")` that accepts a `User` object (`@RequestBody`) and saves it using `userRepository.save(user)`.
+    *   **Bypassing Security for Register:** In `WebSecurityConfig`, add `/user/register` to `permitAll()` list: `httpSecurity.authorizeHttpRequests(request -> request.requestMatchers("/user/register").permitAll().anyRequest().authenticated())`. This allows unauthenticated users to register.
+    *   **Login API (`/login` - Initial Simple Check):** Implement a `@PostMapping("/login")` that accepts a `User` object. Initially, it might just check if the username exists in the DB (`userRepository.findByUsername()`) and return "success" or "failure".
+    *   **Bypassing Security for Login:** Similar to register, add `/user/login` to `permitAll()` in `WebSecurityConfig` to allow direct access to this login endpoint for unauthenticated users. Note: Spring Boot has a default `/login` path, so using `/user/login` avoids conflict unless explicitly reconfigured.
+
+### 4.6 Custom `UserDetailsService` (Database-Backed) (0:40:00)
+*   Create a class (e.g., `CustomUserDetailsService`) that `implements UserDetailsService`.
+*   Annotate it with `@Service` or expose as a `@Bean` in `WebSecurityConfig`.
+*   Inject `UserRepository` into `CustomUserDetailsService`.
+*   **Implement `loadUserByUsername(String username)`:**
+    *   Fetch the `User` entity from the database using `userRepository.findByUsername(username)`.
+    *   If the user is not found, throw `UsernameNotFoundException`.
+    *   Return an instance of `UserDetails` (an interface). Since the `User` entity itself doesn't implement `UserDetails`, a wrapper class is needed.
+*   **`CustomUserDetails` Class:**
+    *   Create a class (e.g., `CustomUserDetails`) that `implements UserDetails`.
+    *   This class wraps your `User` entity and provides implementations for all methods required by the `UserDetails` interface (e.g., `getUsername()`, `getPassword()`, `getAuthorities()`, `isAccountNonExpired()`, etc.).
+    *   For `getAuthorities()`, it can return a fixed role like `new SimpleGrantedAuthority("ROLE_USER")` for simplicity.
+
+### 4.7 Configuring Custom Authentication Provider (0:42:00)
+*   In `WebSecurityConfig`, define a `@Bean` method that returns an `DaoAuthenticationProvider`.
+*   Inject your custom `CustomUserDetailsService` and `PasswordEncoder` beans into this `DaoAuthenticationProvider`.
+*   Set the `UserDetailsService`: `provider.setUserDetailsService(customUserDetailsService)`.
+*   Set the `PasswordEncoder`: `provider.setPasswordEncoder(passwordEncoder)`.
+*   This `DaoAuthenticationProvider` will now handle authentication against your database using your custom `UserDetailsService` and configured password encoder.
+*   **Exposing Authentication Manager:** Also, expose the `AuthenticationManager` as a `@Bean` in `WebSecurityConfig` by injecting `AuthenticationConfiguration` and calling `configuration.getAuthenticationManager()`. This allows you to programmatically use the authentication manager in your services.
+
+### 4.8 Password Encryption with `BCryptPasswordEncoder` (0:44:00)
+*   **Problem:** Storing plain text passwords in the database is a significant security risk.
+*   **Solution:** Use a strong password hashing algorithm. **`BCryptPasswordEncoder`** is a recommended choice in Spring Security.
+*   In `WebSecurityConfig`, define a `@Bean` method that returns `new BCryptPasswordEncoder()` (e.g., with a strength parameter like `14`).
+*   This `BCryptPasswordEncoder` bean should then be injected into your `DaoAuthenticationProvider` (replacing `NoOpPasswordEncoder` if used previously).
+*   **Encryption at Registration:**
+    *   Create a `UserService` (annotated `@Service`) to encapsulate user-related business logic.
+    *   Inject `UserRepository` and `BCryptPasswordEncoder` into `UserService`.
+    *   In the `register()` method of `UserService`, **encode the user's password before saving it to the database**: `user.setPassword(bCryptPasswordEncoder.encode(user.getPassword()))`.
+    *   The `UserController` will then call `userService.register(user)`.
+*   **Authentication with Encrypted Passwords:** When a user attempts to log in, the `DaoAuthenticationProvider` (configured with `BCryptPasswordEncoder`) will automatically hash the provided plain-text password and compare it against the stored hashed password in the database. If they match, authentication succeeds.
+
+**Quick Recap:**
+*   Custom security requires a `@Configuration` class with a `SecurityFilterChain` bean.
+*   `UserDetailsService` fetches user data from the database.
+*   `DaoAuthenticationProvider` bridges `UserDetailsService` and `PasswordEncoder`.
+*   **`BCryptPasswordEncoder`** is essential for securely hashing passwords before storing them in the database.
+*   The `AuthenticationManager` allows programmatic authentication.
+
+## 5. JSON Web Tokens (JWT) (0:46:00)
+
+### 5.1 The Need for JWT (Single Sign-On - SSO) (0:46:00)
+*   **Traditional Sessions Limitation:** With multiple applications (e.g., Facebook, Instagram, Threads under one company), traditional session management would require separate logins and session IDs for each application.
+*   **SSO Solution:** **Single Sign-On (SSO)** allows users to log in once and gain access to multiple related applications without re-authenticating.
+*   **JWT for SSO:** JWTs serve as a token that contains all necessary user and authorization information (roles, access expiry). This single token can be passed across applications for authentication and authorization. It knows what access rights a user has and for how long.
+
+### 5.2 JWT Structure (0:48:00)
+*   A JWT is a compact, URL-safe string, typically divided into three parts separated by dots:
+    *   **Header:** Identifies the type of token (JWT) and the **algorithm** used for signing (e.g., HS256).
+    *   **Payload (Claims):** Contains statements about an entity (typically the user) and additional data. Claims can include:
+        *   **Subject (`sub`):** Identifies the principal (user) of the token.
+        *   **Issued At (`iat`):** Timestamp of when the token was issued.
+        *   **Expiration Time (`exp`):** Timestamp after which the token is no longer valid. JWTs always have an **expiry date**.
+        *   Custom attributes/roles can also be added.
+    *   **Signature:** A cryptographic hash created from the header, the payload, and a **secret key**. The signature is used to verify the token's authenticity and ensure it hasn't been tampered with.
+
+### 5.3 JWT Authentication Flow (0:49:00)
+*   **User Registration:** User registers, and username/password are stored (encrypted) in the system.
+*   **Login Request:** User sends username and password to the application's login API.
+*   **Token Generation:** If credentials are valid, the application generates a **JWT token** and returns it to the client.
+*   **Client-Side Storage:** Thes information; otherwise, it rejects the request as unauthorized.
+
+### 5.4 Generating JWT Token (0:53:00)
+*   **Dependencies:** Add JWT libraries to `pom.xml`: `jjwt-api`, `jjwt-impl`, `jjwt-jackson`.
+*   **`JwtService`:** Create a service class (e.g., `JwtService` annotated with `@Service`) to handle JWT operations.
+*   **Login API Integration:** In your `UserService`'s login method, after authenticating credentials using `AuthenticationManager.authenticate()`, call `jwtService.generateToken()`.
+*   **Secret Key:**
+    *   A single, consistent **secret key** is crucial for signing and verifying tokens across the application or microservices.
+    *   This key should be generated once and stored securely (e.g., in an environment variable), **not hardcoded in production**.
+*   **`generateToken()` Method in `JwtService` (0:56:00):**
+    *   Build the JWT using `Jwts.builder()`.
+    *   Set **claims** (payload data): subject, issuer, issued at (`new Date()`), and expiration time (e.g., `new Date(System.currentTimeMillis() + 1000 * 60 * 10)` for 10 minutes).
+    *   **Sign the token** using `signWith()` method, passing the secret key.
+    *   Finally, call `compact()` to generate the token string.
+    *   The secret key is typically Base64 decoded and then used to create an HMAC SHA key (`Keys.hmacShaKeyFor(decodedBytes)`).
+
+### 5.5 JWT Authentication Filter (0:59:00)
+*   To integrate JWT validation into Spring Security's filter chain, create a **custom filter**.
+*   **`JwtAuthenticationFilter`:** Create a class (e.g., `JwtAuthenticationFilter`) that `extends OncePerRequestFilter` and is annotated with `@Component`. This ensures the filter runs once per HTTP request.
+*   **Filter Chain Order:** In `WebSecurityConfig`, inject `JwtAuthenticationFilter` and configure it to run **before** Spring Security's default `UsernamePasswordAuthenticationFilter`. This is done using `httpSecurity.addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)`.
+    *   This setup allows the `JwtAuthenticationFilter` to validate the JWT first and, if successful, inform `UsernamePasswordAuthenticationFilter` to skip its own authentication, effectively overriding the default.
+*   **`doFilterInternal()` Method Implementation (0:59:40):**
+    *   **Extract Authorization Header:** Get the `Authorization` header from the request.
+    *   **Basic Validation:** If the header is null or doesn't start with "Bearer ", pass the request to the next filter immediately (default Spring Security authentication will handle it).
+    *   **Extract JWT:** Remove the "Bearer " prefix (7 characters) to get the raw JWT string.
+    *   **Extract Username:** Use `jwtService.extractUsername(jwtToken)` to get the subject (username) from the token.
+    *   **Check Authentication Status:** Get the current authentication object from `SecurityContextHolder.getContext().getAuthentication()`.
+    *   **Conditional Authentication:** If a username is extracted from the token AND the request is not already authenticated (i.e., `SecurityContextHolder.getContext().getAuthentication() == null`), then proceed with JWT validation.
+    *   **Load User Details:** Use `userDetailsService.loadUserByUsername(username)` to retrieve `UserDetails` from your database.
+    *   **Validate Token:** Call `jwtService.isTokenValid(jwtToken, userDetails)` to verify the token's signature and expiry, and ensure the token's username matches the loaded `UserDetails`.
+    *   **Set Authentication in Security Context:** If the token is valid:
+        *   Create a `UsernamePasswordAuthenticationToken` using `userDetails`, `null` credentials, and `userDetails.getAuthorities()`.
+        *   Set request details for `UsernamePasswordAuthenticationFilter`: `authenticationToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request))` (sets session ID and remote address).
+        *   Update the `SecurityContextHolder`: `SecurityContextHolder.getContext().setAuthentication(authenticationToken)`.
+    *   **Continue Filter Chain:** Finally, call `filterChain.doFilter(request, response)` to pass the request to the next filter in the chain.
+
+### 5.6 `JwtService` Methods (Extraction and Validation) (1:05:00)
+*   **`extractUsername(String token)`:** Extracts the subject (username) from the token's claims.
+    *   Uses a generic `extractClaim(String token, Functionpares the username extracted from the token with the `userDetails.getUsername()`.
+    *   Checks if the token has expired using `isTokenExpired(token)`.
+    *   Returns `true` only if both conditions are met (username matches and token is not expired).
+*   **`isTokenExpired(String token)`:**
+    *   Extracts the expiration date from the token's claims using `extractExpiration(token)`.
+    *   Checks if the extracted expiration date is `before(new Date())` (current date) [
+*   **Important:** JWT tokens **should never be changed or invalidated on the server-side after generation** (e.g., by changing their expiration time on logout). If a new session is needed, a completely new token must be generated.
+
+### 5.8 JWT in Microservices (1:10:00)
+*   **Architecture:** In a microservice setup (Client -> User Service -> API Gateway -> Product/Payment/Order/Billing Services).
+*   **Token Generation:** A dedicated service (e.g., User Service) generates the JWT after successful user login.
+*   **API Gateway as Entry Point:** The **API Gateway** acts as the single entry point for all requests to the microservices.
+*   **Centralized Validation at API Gateway:**
+    *   For every incoming request, the API Gateway intercepts the JWT token.
+    *   It verifies the token's validity (signature, expiry, claims, roles).
+    *   Based on the claims in the token (e.g., user roles, allowed services), the API Gateway determines if the user is authorized to the `Authorization: Bearer` header.
+*   A **`JwtAuthenticationFilter`** validates JWTs before default Spring Security filters.
+*   **Logout** is client-side: simply delete the JWT.
+*   In microservices, the **API Gateway** centrally validates JWTs for all incoming requests.
+
+---
+
+## Final Summary
+*   **Spring Security** provides a robust framework to secure Spring Boot applications, abstracting complex security details.
+*   The **Filter Chain** is central to Spring Security, processing requests and enforcing security policies before they reach controllers.
+*   **CSRF tokens** are essential for protecting against cross-site request forgery attacks on data-modifying operations (POST, PUT, DELETE).
+*   Custom user authentication involves configuring a **`UserDetailsService`** (to load users from a database) and a **`DaoAuthenticationProvider`** (to link the user details service with a password encoder).
+*   **`BCryptPasswordEncoder`** is crucial for securely hashing and storing user passwords in the database.
+*   **JWT (JSON Web Tokens)** enable **stateless authentication** and **Single Sign-On (SSO)**, allowing a single token to grant access across multiple services.
+*   In a microservices architecture, the **API Gateway** acts as a central point for JWT validation, enforcing security before requests reach individual services.
+
+---
+
+## Possible Exam Questions
+
+1.  Explain the purpose of Spring Security in a Spring Boot application. Describe the default authentication behavior when `spring-boot-starter-security` is added, including default credentials and how Postman requests are handled.
+2.  Describe the journey of an HTTP request through Spring Security's filter chain. Identify at least three key components involved in this process and explain their roles in authentication and authorization.
+3.  What is Cross-Site Request Forgery (CSRF)? Explain how Spring Security protects against CSRF attacks and why certain HTTP methods (e.g., POST) require a CSRF token while others (e.g., GET) do not. How would you retrieve and use a CSRF token in a client application?
+4.  Outline the steps to implement custom user authentication using a database in Spring Security. Your answer should cover the roles of `UserDetailsService`, `DaoAuthenticationProvider`, and `BCryptPasswordEncoder`. Explain why `BCryptPasswordEncoder` is necessary.
+5.  What are JSON Web Tokens (JWTs), and why are they preferred over traditional session-based authentication for scenarios like Single Sign-On (SSO)? Describe the three main parts of a JWT.
+6.  Explain the end-to-end flow of JWT-based authentication, from user login to subsequent API requests. Detail the role of a `JwtAuthenticationFilter` and how it integrates with Spring Security's existing filter chain.
+7.  How is JWT-based security typically managed in a microservices architecture? Discuss the role and responsibilities of an API Gateway in this setup for handling JWT validation. How does logout work in a JWT-based system?
